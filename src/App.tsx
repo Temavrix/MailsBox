@@ -59,7 +59,7 @@ function App() {
     <>
       <section>
         <div className="card linear-direction">
-          <img src={Mailbox} alt="PatchFlow" width="40" height="40" />
+          <img src={Mailbox} alt="MailBox" width="40" height="40" />
           <h1>Log in to MailBox</h1><br/>
           <button className="button" onClick={handleGoogleLogin}>
             Continue with Google

@@ -13,6 +13,10 @@ interface Email {
   id: string;
   from: string;
   subject: string;
+  body: string;
+  snippet: string;
+  priority: string;
+  confidence: number | null;
 }
 
 function Home({ user }: HomeProps) {
@@ -59,7 +63,7 @@ function Home({ user }: HomeProps) {
       <header className="home-header">
         <div className="brand">
           <div className="brand-icon">✉</div>
-          <h1>MailBox</h1>
+          <h1>MailsBox</h1>
         </div>
         <button className="signout-button" onClick={() => signOut(auth)}>
           Sign out
@@ -126,6 +130,9 @@ function Home({ user }: HomeProps) {
                   <div className="email-card" key={email.id}>
                     <h3>{email.subject || "(No subject)"}</h3>
                     <p>{email.from}</p>
+                    <span className={`priority-${email.priority.toLowerCase()}`}>
+                      {email.priority}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -143,7 +150,7 @@ function Home({ user }: HomeProps) {
 
             <p>
               Link your Gmail account to access your emails
-              and view important emails in your inbox from MailBox.
+              and view important emails in your inbox from MailsBox.
             </p>
 
             <button className="primary-button" onClick={handleConnectGmail} disabled={connecting}>

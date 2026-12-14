@@ -1,13 +1,15 @@
-# MailBox
+# MailsBox
 
 ### Your inbox, prioritised. Your day, simplified.
 
 This version is currently still in preview
 
 ```
-MailBox Changelogs:-
+MailsBox Changelogs:-
 
-1. UI/UX Improvements
+1. Added Backend and Azure Function App Capabilities
+2. Added Machine Learning Predictions
+3. UI changes
 ```
 Keep up-to-date with what's happening on this repository by clicking the 'Star' and 'Watch' button on the top right corner of this repository.
 
@@ -18,13 +20,13 @@ Please consider donating some money to our organization to help fund this projec
 </a>
 
 ## License
-IMPORTANT NOTE: Any User who are willing to Share or Re-Distribute PatchFlow are kindly advised to:
+IMPORTANT NOTE: Any User who are willing to Share or Re-Distribute MailsBox are kindly advised to:
 
 A link to this repository from the user's 'Modified program' README file.
 This will be helpful for us as users will know it's original source and about our startup. Please also refer to LICENSE file for clarifications.
 Thank you for your kind co-operation :-)
 
-MailBox Copyright (C) Temavrix 2026
+MailsBox Copyright (C) Temavrix 2026
 All Rights Reserved
 
-Version 0.1 [Preview]
+Version 0.2 [Preview]

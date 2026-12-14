@@ -297,6 +297,24 @@
   font-size: 12px;
 }
 
+.email-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.priority-low {
+  color: green;
+}
+
+.priority-normal {
+  color: orange;
+}
+
+.priority-high {
+  color: red;
+}
+
 /* Messages */
 .error-message {
   margin-top: 18px;
