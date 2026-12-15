@@ -8,8 +8,7 @@ This version is currently still in preview
 MailsBox Changelogs:-
 
 1. Added Backend and Azure Function App Capabilities
-2. Added Machine Learning Predictions
-3. UI changes
+2. Major UI Revamped
 ```
 Keep up-to-date with what's happening on this repository by clicking the 'Star' and 'Watch' button on the top right corner of this repository.
 

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { User } from "firebase/auth";
 import { signOut } from "firebase/auth";
+import Mailbox from "./assets/MailBox.png";
 import { auth } from "./firebaseClient";
 import { connectGmail, getEmails } from "./gmailService";
 import "./Home.css";
@@ -19,12 +20,57 @@ interface Email {
   confidence: number | null;
 }
 
+type Tone = "urgent" | "today" | "later";
+type Filter = "all" | Tone;
+
+// Same three tones the landing page uses, mapped from the backend's priority label.
+const toneOf = (priority: string): Tone => {
+  switch ((priority || "").toLowerCase()) {
+    case "high":
+      return "urgent";
+    case "normal":
+    case "medium":
+      return "today";
+    default:
+      return "later";
+  }
+};
+
+const groups: { tone: Tone; label: string }[] = [
+  { tone: "urgent", label: "Needs you" },
+  { tone: "today", label: "Today" },
+  { tone: "later", label: "Can wait" },
+];
+
+const filters: { key: Filter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "urgent", label: "High" },
+  { key: "today", label: "Normal" },
+  { key: "later", label: "Low" },
+];
+
+
+const senderName = (from: string) => {
+  const name = from.replace(/<.*>/, "").replace(/"/g, "").trim();
+  return name || from;
+};
+
+const confidenceLabel = (value: number | null) => {
+  if (value === null || Number.isNaN(value)) return "";
+  const pct = value <= 1 ? value * 100 : value;
+  return `${Math.round(pct)}%`;
+};
+
 function Home({ user }: HomeProps) {
   const [emails, setEmails] = useState<Email[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState("");
   const [gmailConnected, setGmailConnected] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [viewBody, setviewBody] = useState(false);
+  const [emailBody, setEmailBody] = useState("");
+  const [emailSubject, setEmailSubject] = useState("");
 
   const fetchEmails = async () => {
     try {
@@ -56,116 +102,188 @@ function Home({ user }: HomeProps) {
     fetchEmails();
   }, []);
 
+  const tagged = useMemo(
+    () => emails.map((email) => ({ ...email, tone: toneOf(email.priority) })),
+    [emails]
+  );
+
+  const counts = useMemo(
+    () => ({
+      all: tagged.length,
+      urgent: tagged.filter((e) => e.tone === "urgent").length,
+      today: tagged.filter((e) => e.tone === "today").length,
+      later: tagged.filter((e) => e.tone === "later").length,
+    }),
+    [tagged]
+  );
+
+  const visibleGroups = groups
+    .filter((g) => filter === "all" || filter === g.tone)
+    .map((g) => ({ ...g, items: tagged.filter((e) => e.tone === g.tone) }))
+    .filter((g) => g.items.length > 0);
+
+  const firstName = user.displayName?.split(" ")[0] || "there";
+  const initial = (user.displayName || user.email || "?").charAt(0).toUpperCase();
+  const showSkeleton = loading && emails.length === 0;
+  const showConnect = !gmailConnected && !loading;
+
+  let rowIndex = 0;
+
   return (
     <div className="home">
-
-      {/* Header */}
-      <header className="home-header">
-        <div className="brand">
-          <div className="brand-icon">✉</div>
-          <h1>MailsBox</h1>
+      <header className="home-nav">
+        <div className="home-brand">
+          <img src={Mailbox} alt="" width="24" height="24" />
+          <span>MailsBox</span>
         </div>
-        <button className="signout-button" onClick={() => signOut(auth)}>
-          Sign out
-        </button>
+
+        <div className="home-nav-right">
+          <div className="home-user">
+            <span className="home-avatar" aria-hidden="true">
+              {user.photoURL ? (
+                <img src={user.photoURL} alt="" referrerPolicy="no-referrer" />
+              ) : (
+                initial
+              )}
+            </span>
+            <span className="home-user-text">
+              <span className="home-user-name">{user.displayName || "Signed in"}</span>
+              <span className="home-user-email">{user.email}</span>
+            </span>
+          </div>
+          <button className="btn btn-ghost" onClick={() => signOut(auth)}>
+            Sign out
+          </button>
+        </div>
       </header>
 
-      {/* Welcome */}
-      <section className="welcome-section">
-        <h2>Welcome back, {user.displayName?.split(" ")[0] || "there"}!</h2>
-        <p>Here's what's happening with your inbox today.</p>
-      </section>
+      <main className="home-main">
+        <section className="home-welcome">
+          <h1>Welcome back, {firstName}</h1>
+          <p>
+            {gmailConnected && emails.length > 0
+              ? `${counts.urgent} ${counts.urgent === 1 ? "message needs" : "messages need"} you. The rest can wait.`
+              : "Your inbox, ranked by what needs you."}
+          </p>
+        </section>
 
-      {/* User Profile */}
-      <div className="profile-card">
-        <div className="profile-avatar">
-          {user.photoURL && ( <img src={user.photoURL}
-              alt="Profile" width="80" height="80" style={{width: "80px",height: "80px",borderRadius: "50%",objectFit: "cover"}}
-            />
-          )}
-        </div>
+        <section className="panel" aria-label="Inbox">
+          <div className="panel-bar">
+            <div>
+              <h2>Inbox</h2>
+              <p className="muted">Sorted by priority</p>
+            </div>
 
-        <div className="profile-details">
-          <p className="profile-name">{user.displayName}</p>
-          <p>{user.email}</p>
-        </div>
-      </div>
-
-      {/* Gmail Section*/}
-      <section className="gmail-section">
-        <div className="gmail-header">
-          <div className="gmail-title">
-            <h2>Your Gmail Inbox</h2>
-            <p>Manage and keep track of your emails.</p>
+            {gmailConnected && (
+              <div className="panel-actions">
+                <span className="status">
+                  <span className="status-dot" aria-hidden="true" />
+                  Gmail connected
+                </span>
+                <button className="btn btn-light" onClick={fetchEmails} disabled={loading}>
+                  {loading ? "Refreshing…" : "Refresh"}
+                </button>
+              </div>
+            )}
           </div>
 
           {gmailConnected && (
-            <div className="connection-status">
-              <span className="status-dot"></span>
-              Connected
+            <div className="filters" role="group" aria-label="Filter by priority">
+              {filters.map((f) => (
+                <button key={f.key} className={`chip${filter === f.key ? " is-active" : ""}`} onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}>
+                  {f.label}
+                  <span className="chip-count">{counts[f.key]}</span>
+                </button>
+              ))}
             </div>
           )}
-        </div>
 
-        {gmailConnected ? (
-          <>
-            <button className="primary-button" onClick={fetchEmails} disabled={loading}>
-              {loading ? "Refreshing..." : "↻ Refresh Emails"}
-            </button>
-
-            <div className="email-list-heading">
-              <h3>Recent Emails</h3>
-              <span className="email-count">
-                {emails.length} emails
-              </span>
+          {showSkeleton && (
+            <div className="skeleton" aria-busy="true" aria-label="Loading your emails">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div className="skeleton-row" key={i} />
+              ))}
             </div>
+          )}
 
-            {loading ? (
-              <div className="loading-message">
-                Loading your emails hang on tight...
-              </div>
-            ) : emails.length > 0 ? (
-              <div className="email-list">
-                {emails.map((email) => (
-                  <div className="email-card" key={email.id}>
-                    <h3>{email.subject || "(No subject)"}</h3>
-                    <p>{email.from}</p>
-                    <span className={`priority-${email.priority.toLowerCase()}`}>
-                      {email.priority}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="empty-message">
-                Your inbox is empty.
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="connect-state">
-            <div className="connect-icon">✉</div>
+          {gmailConnected && !showSkeleton && tagged.length === 0 && (
+            <div className="state">
+              <h3>Your inbox is empty</h3>
+              <p>New messages will show up here, ranked by priority.</p>
+            </div>
+          )}
 
-            <h3>Connect your Gmail account</h3>
+          {gmailConnected && !showSkeleton && tagged.length > 0 && visibleGroups.length === 0 && (
+            <div className="state">
+              <h3>No messages in this view</h3>
+              <p>Switch the filter to see the rest of your inbox.</p>
+            </div>
+          )}
 
-            <p>
-              Link your Gmail account to access your emails
-              and view important emails in your inbox from MailsBox.
+          {gmailConnected &&
+            !showSkeleton &&
+            visibleGroups.map((group) => (
+              <div className="group" key={group.tone}>
+                <br/>
+                <p className="group-label">
+                  {group.label} · {group.items.length}
+                </p>
+                <ul className="rows">
+                  {group.items.map((email) => {
+                    const i = Math.min(rowIndex++, 12);
+                    const conf = confidenceLabel(email.confidence);
+                    return (
+                      <li className="row" onClick={() => {setviewBody(true); setEmailBody(email.body); setEmailSubject(email.subject);}} key={email.id} style={{ ["--i" as string]: i }} title={email.snippet || undefined}>
+                        <span className={`dot dot-${email.tone}`} aria-hidden="true" />
+                        <span className="row-from">{senderName(email.from)}</span>
+                        <span className="row-subject">{email.subject || "(No subject)"}</span>
+                        {conf && <span className="row-conf" title="Model confidence">{conf}</span>}
+                        <span className={`tag tag-${email.tone}`}>{email.priority}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+
+          {viewBody && (
+            <div className="bodyviewer" onClick={() => setviewBody(false)}>
+              <div className="email-popup" onClick={(e) => e.stopPropagation()}>
+                <div className="email-popup-header">
+                  <h2>{emailSubject || "(No subject)"}</h2>
+
+                  <button className="close-popup" onClick={() => setviewBody(false)} aria-label="Close email">
+                    &times;
+                  </button>
+                </div>
+
+                <div className="email-popup-content">
+                  {emailBody}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showConnect && (
+            <div className="state state-connect">
+              <img src={Mailbox} alt="" width="40" height="40" />
+              <h3>Connect your Gmail</h3>
+              <p>
+                MailsBox reads your inbox, ranks each message by priority, and shows the ones that need you first.
+              </p>
+              <button className="btn btn-light btn-lg" onClick={handleConnectGmail} disabled={connecting}>
+                {connecting ? "Connecting…" : "Connect Gmail"}
+              </button>
+            </div>
+          )}
+
+          {error && (
+            <p className="home-error" role="alert">
+              {error}
             </p>
-
-            <button className="primary-button" onClick={handleConnectGmail} disabled={connecting}>
-              {connecting ? "Connecting..." : "Connect Gmail"}
-            </button>
-          </div>
-        )}
-
-        {error && (
-          <div className="error-message">
-            {error}
-          </div>
-        )}
-
-      </section>
+          )}
+        </section>
+      </main>
     </div>
   );
 }
