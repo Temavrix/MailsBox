@@ -1,6 +1,6 @@
 import { auth } from "./firebaseClient";
 
-const API_URL = "http://localhost:5000";
+const API_URL = import.meta.env.VITE_BACKEND_BASE_URL;
 
 async function getAuthHeaders() {
   const user = auth.currentUser;
@@ -41,7 +41,9 @@ export async function getEmails() {
   });
 
   if (!response.ok) {
-    throw new Error("Failed to fetch emails.");
+    const error = await response.text();
+    console.error("Gmail API Error:", response.status, error);
+    throw new Error(error);
   }
 
   return response.json();
